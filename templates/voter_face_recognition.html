@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+
+{% block title %}Face Verification - E-Voting System{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-10">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h3 class="text-center mb-0">Face Verification for Voting</h3>
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-4">
+                    <i class="fas fa-user-check fa-3x text-success mb-3"></i>
+                    <h5>Verifying: {{ voter_name }}</h5>
+                    <p class="text-muted">{{ voter_email }}</p>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-8 mx-auto">
+                        <div class="video-container">
+                            <video id="videoElement" autoplay></video>
+                            <canvas id="captureCanvas" style="display: none;"></canvas>
+                        </div>
+                        
+                        <div class="text-center mt-3">
+                            <button type="button" class="btn btn-success btn-lg" id="captureBtn">
+                                <i class="fas fa-camera"></i> Verify Face
+                            </button>
+                            <button type="button" class="btn btn-secondary btn-lg ml-2" id="resetBtn">
+                                <i class="fas fa-redo"></i> Reset
+                            </button>
+                        </div>
+                        
+                        <div class="mt-4" id="captureResult" style="display: none;">
+                            <div class="alert alert-info" id="responseMessage">
+                                <h5><i class="fas fa-spinner fa-spin"></i> Processing...</h5>
+                                <p class="mb-0">Please wait while we verify your face...</p>
+                            </div>
+                            
+                            <div class="text-center">
+                                <img id="capturedImage" class="img-fluid border rounded" style="max-width: 300px;" alt="Captured Face">
+                            </div>
+                        </div>
+                        
+                        <div class="mt-3 text-center">
+                            <a href="{{ url_for('voter_login') }}" class="btn btn-outline-secondary">
+                                <i class="fas fa-arrow-left"></i> Back to Login
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let video = document.getElementById('videoElement');
+let captureBtn = document.getElementById('captureBtn');
+let resetBtn = document.getElementById('resetBtn');
+let captureCanvas = document.getElementById('captureCanvas');
+let captureResult = document.getElementById('captureResult');
+let capturedImage = document.getElementById('capturedImage');
+
+// Start video stream
+navigator.mediaDevices.getUserMedia({ video: true })
+    .then(stream => {
+        video.srcObject = stream;
+    })
+    .catch(err => {
+        console.error("Error accessing camera:", err);
+        alert("Error accessing camera. Please ensure camera permissions are granted.");
+    });
+
+captureBtn.addEventListener('click', function() {
+    // Set canvas dimensions to match video
+    captureCanvas.width = video.videoWidth;
+    captureCanvas.height = video.videoHeight;
+    
+    // Draw current video frame to canvas
+    let context = captureCanvas.getContext('2d');
+    context.drawImage(video, 0, 0);
+    
+    // Convert canvas to image data
+    let imageData = captureCanvas.toDataURL('image/jpeg');
+    
+    // Show "please wait" message immediately
+    capturedImage.src = imageData;
+    captureResult.style.display = 'block';
+    let responseMessage = document.getElementById('responseMessage');
+    responseMessage.className = 'alert alert-info';
+    responseMessage.innerHTML = `
+        <h5><i class="fas fa-spinner fa-spin"></i> Processing...</h5>
+        <p class="mb-0">Please wait while we verify your face and send OTP...</p>
+    `;
+    
+    // Disable capture button during processing
+    captureBtn.disabled = true;
+    
+    // Send image data to server
+    fetch('/voter/capture_recognition_image', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            image_data: imageData
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        // Show captured image immediately
+        capturedImage.src = imageData;
+        captureResult.style.display = 'block';
+        
+        // Update response message based on server response
+        if (data.success) {
+            responseMessage.className = 'alert alert-success';
+            responseMessage.innerHTML = `
+                <h5><i class="fas fa-check-circle"></i> Face Verified Successfully!</h5>
+                <p class="mb-0">${data.message}</p>
+                <p class="mb-0 mt-2"><strong>Redirecting to OTP verification...</strong></p>
+            `;
+            
+            // Hide video after successful capture
+            video.style.display = 'none';
+            
+            // Redirect to voter OTP page after a short delay
+            setTimeout(() => {
+                window.location.href = data.redirect_url;
+            }, 2000);
+        } else {
+            responseMessage.className = 'alert alert-danger';
+            responseMessage.innerHTML = `
+                <h5><i class="fas fa-exclamation-circle"></i> Verification Failed</h5>
+                <p class="mb-0">Error: ${data.message}</p>
+            `;
+            
+            // Re-enable capture button on failure
+            captureBtn.disabled = false;
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        let responseMessage = document.getElementById('responseMessage');
+        responseMessage.className = 'alert alert-danger';
+        responseMessage.innerHTML = `
+            <h5><i class="fas fa-exclamation-circle"></i> Network Error</h5>
+            <p class="mb-0">Failed to communicate with server. Please try again.</p>
+        `;
+        
+        // Re-enable capture button on network error
+        captureBtn.disabled = false;
+    });
+});
+
+resetBtn.addEventListener('click', function() {
+    // Reset the interface
+    captureResult.style.display = 'none';
+    captureBtn.disabled = false;
+    video.style.display = 'block';
+    capturedImage.src = '';
+});
+</script>
+
+<style>
+.video-container {
+    position: relative;
+    width: 100%;
+    max-width: 640px;
+    margin: 0 auto;
+}
+
+#videoElement {
+    width: 100%;
+    height: auto;
+    border: 2px solid #28a745;
+    border-radius: 8px;
+    background-color: #000;
+}
+
+#captureCanvas {
+    width: 100%;
+    height: auto;
+}
+
+.btn {
+    margin: 5px;
+}
+
+.alert {
+    margin-top: 20px;
+}
+</style>
+{% endblock %}

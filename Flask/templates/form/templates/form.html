@@ -1,0 +1,13 @@
+<!doctype html>
+<html>
+<body>
+    <form method="POST">
+        {{ form.hidden_tag() }}
+        {{ form.name.label }} {{ form.name() }}
+        {% for error in form.name.errors %}
+            <p style="color:red;">{{ error }}</p>
+        {% endfor %}
+        {{ form.submit() }}
+    </form>
+</body>
+</html>

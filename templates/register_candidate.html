@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+
+{% block title %}Register Candidate - E-Voting System{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-10">
+        <div class="card">
+            <div class="card-header">
+                <h3 class="text-center mb-0">Register New Candidate</h3>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('register_candidate') }}" id="candidateForm">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h5>Candidate Information</h5>
+                            <div class="mb-3">
+                                <label for="name" class="form-label">Candidate Name</label>
+                                <input type="text" class="form-control" id="name" name="name" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="party_name" class="form-label">Party Name</label>
+                                <input type="text" class="form-control" id="party_name" name="party_name" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="symbol" class="form-label">Election Symbol</label>
+                                <input type="text" class="form-control" id="symbol" name="symbol" placeholder="e.g., Lotus, Hand, Elephant" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <h5>Candidate Photo</h5>
+                            <p class="text-muted">Capture a photo of the candidate</p>
+                            
+                            <div class="video-container">
+                                <video id="videoElement" autoplay></video>
+                                <button type="button" class="capture-btn" id="captureBtn">
+                                    Capture
+                                </button>
+                            </div>
+                            
+                            <div class="mt-3">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span>Captured: <span id="imageCount">0</span>/1</span>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" id="resetBtn">Reset</button>
+                                </div>
+                                <div class="progress mt-2">
+                                    <div class="progress-bar" id="progressBar" role="progressbar" style="width: 0%"></div>
+                                </div>
+                            </div>
+                            
+                            <div class="captured-images" id="capturedImages"></div>
+                            
+                            <input type="hidden" id="candidateImageData" name="candidate_image" value="">
+                        </div>
+                    </div>
+                    
+                    <div class="row mt-4">
+                        <div class="col-12">
+                            <div class="d-flex justify-content-between">
+                                <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Back to Dashboard</a>
+                                <button type="submit" class="btn btn-primary" id="submitBtn" disabled>
+                                    Register Candidate
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let capturedImages = [];
+const maxImages = 1;
+let video = document.getElementById('videoElement');
+let captureBtn = document.getElementById('captureBtn');
+let resetBtn = document.getElementById('resetBtn');
+let imageCount = document.getElementById('imageCount');
+let capturedImagesDiv = document.getElementById('capturedImages');
+let progressBar = document.getElementById('progressBar');
+let submitBtn = document.getElementById('submitBtn');
+let candidateImageData = document.getElementById('candidateImageData');
+
+navigator.mediaDevices.getUserMedia({ video: true })
+    .then(stream => {
+        video.srcObject = stream;
+    })
+    .catch(err => {
+        console.error("Error accessing camera:", err);
+        alert("Error accessing camera. Please ensure camera permissions are granted.");
+    });
+
+captureBtn.addEventListener('click', function() {
+    if (capturedImages.length >= maxImages) {
+        capturedImages = [];
+    }
+
+    let canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    let context = canvas.getContext('2d');
+    context.drawImage(video, 0, 0);
+    
+    let imageData = canvas.toDataURL('image/jpeg');
+    capturedImages.push(imageData);
+    
+    updateUI();
+});
+
+resetBtn.addEventListener('click', function() {
+    capturedImages = [];
+    updateUI();
+});
+
+function updateUI() {
+    imageCount.textContent = capturedImages.length;
+    progressBar.style.width = (capturedImages.length / maxImages) * 100 + '%';
+    
+    capturedImagesDiv.innerHTML = '';
+    capturedImages.forEach((imageData, index) => {
+        let img = document.createElement('img');
+        img.src = imageData;
+        img.className = 'captured-image';
+        img.title = `Image ${index + 1}`;
+        capturedImagesDiv.appendChild(img);
+    });
+    
+    submitBtn.disabled = capturedImages.length !== maxImages;
+    candidateImageData.value = JSON.stringify(capturedImages);
+}
+
+document.getElementById('candidateForm').addEventListener('submit', function(e) {
+    if (capturedImages.length !== maxImages) {
+        e.preventDefault();
+        alert('Please capture exactly 1 image before submitting.');
+    }
+});
+
+window.addEventListener('beforeunload', function() {
+    if (video.srcObject) {
+        video.srcObject.getTracks().forEach(track => track.stop());
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+
+{% block title %}OTP Verification - E-Voting System{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h3 class="text-center mb-0">OTP Verification</h3>
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-4">
+                    <i class="fas fa-envelope fa-3x text-primary mb-3"></i>
+                    <h5>Enter OTP</h5>
+                    <p class="text-muted">Please enter the 4-digit OTP sent to your email address</p>
+                </div>
+                
+                <form id="otpForm">
+                    <div class="form-group text-center">
+                        <div class="d-flex justify-content-center gap-2">
+                            <input type="text" class="form-control otp-input" maxlength="1" id="otp1" required>
+                            <input type="text" class="form-control otp-input" maxlength="1" id="otp2" required>
+                            <input type="text" class="form-control otp-input" maxlength="1" id="otp3" required>
+                            <input type="text" class="form-control otp-input" maxlength="1" id="otp4" required>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <input type="hidden" id="otpValue" name="otp" required>
+                    </div>
+                    
+                    <div class="form-group text-center">
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            <i class="fas fa-check"></i> Verify OTP
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-lg ml-2" id="resendBtn">
+                            <i class="fas fa-redo"></i> Resend OTP
+                        </button>
+                    </div>
+                </form>
+                
+                <div id="otpResult" style="display: none;">
+                    <div class="alert" id="responseMessage">
+                        <!-- Message will be inserted here -->
+                    </div>
+                </div>
+                
+                <div class="text-center mt-3">
+                    <a href="{{ url_for('face_recognition_page') }}" class="btn btn-outline-secondary">
+                        <i class="fas fa-arrow-left"></i> Back to Face Recognition
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const otpInputs = document.querySelectorAll('.otp-input');
+const otpForm = document.getElementById('otpForm');
+const otpValue = document.getElementById('otpValue');
+const resendBtn = document.getElementById('resendBtn');
+
+// Auto-focus next input
+otpInputs.forEach((input, index) => {
+    input.addEventListener('input', function() {
+        if (this.value.length === 1) {
+            if (index < otpInputs.length - 1) {
+                otpInputs[index + 1].focus();
+            }
+        }
+        updateOtpValue();
+    });
+    
+    input.addEventListener('keydown', function(e) {
+        if (e.key === 'Backspace' && this.value === '' && index > 0) {
+            otpInputs[index - 1].focus();
+        }
+    });
+    
+    // Only allow numbers
+    input.addEventListener('input', function() {
+        this.value = this.value.replace(/[^0-9]/g, '');
+    });
+});
+
+function updateOtpValue() {
+    const otp = Array.from(otpInputs).map(input => input.value).join('');
+    otpValue.value = otp;
+}
+
+otpForm.addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const otp = otpValue.value;
+    if (otp.length !== 4) {
+        showResult('Please enter all 4 digits', 'danger');
+        return;
+    }
+    
+    // Send OTP to server for verification
+    fetch('/verify_otp', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            otp: otp
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showResult(data.message, 'success');
+            setTimeout(() => {
+                window.location.href = '{{ url_for("age_verification_page") }}';
+            }, 1500);
+        } else {
+            showResult(data.message, 'danger');
+            // Clear OTP inputs on error
+            otpInputs.forEach(input => input.value = '');
+            otpInputs[0].focus();
+            otpValue.value = '';
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showResult('Network error. Please try again.', 'danger');
+    });
+});
+
+resendBtn.addEventListener('click', function() {
+    resendBtn.disabled = true;
+    resendBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Resending...';
+    
+    fetch('/resend_otp', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showResult('OTP has been resent to your email', 'info');
+            // Clear OTP inputs
+            otpInputs.forEach(input => input.value = '');
+            otpInputs[0].focus();
+            otpValue.value = '';
+        } else {
+            showResult('Failed to resend OTP: ' + data.message, 'danger');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showResult('Network error. Please try again.', 'danger');
+    })
+    .finally(() => {
+        resendBtn.disabled = false;
+        resendBtn.innerHTML = '<i class="fas fa-redo"></i> Resend OTP';
+    });
+});
+
+function showResult(message, type) {
+    const resultDiv = document.getElementById('otpResult');
+    const messageDiv = document.getElementById('responseMessage');
+    
+    messageDiv.className = `alert alert-${type}`;
+    messageDiv.innerHTML = `<i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'}"></i> ${message}`;
+    resultDiv.style.display = 'block';
+}
+</script>
+
+<style>
+.otp-input {
+    width: 60px;
+    height: 60px;
+    text-align: center;
+    font-size: 24px;
+    font-weight: bold;
+    border: 2px solid #dee2e6;
+    border-radius: 8px;
+    transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+.otp-input:focus {
+    border-color: #007bff;
+    box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+    outline: none;
+}
+
+.otp-input:valid {
+    border-color: #28a745;
+}
+
+.btn {
+    margin: 5px;
+}
+
+.alert {
+    margin-top: 20px;
+}
+</style>
+{% endblock %}

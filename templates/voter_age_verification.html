@@ -1,0 +1,356 @@
+{% extends "base.html" %}
+
+{% block title %}Age Verification - E-Voting System{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h3 class="mb-0 text-center">Age Verification for Voting</h3>
+            </div>
+            <div class="card-body">
+                {% if voter_name and voter_email %}
+                <div class="alert alert-success text-center">
+                    <h5>Verifying Age for: <strong>{{ voter_name }}</strong></h5>
+                    <p class="mb-0">Please capture 10 photos for age verification. The system will compare the detected age with your recorded age from your DOB.</p>
+                </div>
+                {% else %}
+                <div class="alert alert-warning text-center">
+                    <h5>Verification Required</h5>
+                    <p class="mb-0">Please complete face verification and OTP verification first.</p>
+                    <a href="{{ url_for('voter_face_recognition_page') }}" class="btn btn-primary mt-2">Go to Face Verification</a>
+                </div>
+                {% endif %}
+                
+                <div class="row mt-3">
+                    <div class="col-md-6">
+                        <div class="text-center">
+                            <h5>Camera Feed</h5>
+                            <video id="video" width="480" height="360" autoplay style="border: 2px solid #28a745; border-radius: 8px;"></video>
+                            <div class="mt-3">
+                                <button id="startCamera" class="btn btn-success">Start Camera</button>
+                                <button id="captureBtn" class="btn btn-primary" disabled>Capture Photo</button>
+                                <button id="stopCamera" class="btn btn-danger" disabled>Stop Camera</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-center">
+                            <h5>Captured Images & Ages</h5>
+                            <div id="capturedContainer" class="border p-3" style="min-height: 360px; max-height: 360px; overflow-y: auto; background-color: #f8f9fa; border-radius: 8px;">
+                                <p class="text-muted">No images captured yet. Press "Start Camera" to begin.</p>
+                            </div>
+                            <div class="mt-3">
+                                <div class="progress mb-2" style="height: 25px;">
+                                    <div id="progressBar" class="progress-bar bg-success" role="progressbar" style="width: 0%; font-size: 14px; line-height: 25px;">0/10</div>
+                                </div>
+                                <button id="calculateAvg" class="btn btn-info" disabled>Calculate Average Age</button>
+                                <button id="resetBtn" class="btn btn-warning" onclick="resetAgeVerification()">Reset</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row mt-4" id="resultSection" style="display: none;">
+                    <div class="col-12">
+                        <div class="alert alert-info text-center">
+                            <h4>Average Age: <span id="averageAgeDisplay">-</span></h4>
+                            <p id="ageDetails"></p>
+                        </div>
+                        <div id="eligibilityResult" class="mt-3" style="display: none;">
+                            <div class="alert" id="eligibilityAlert">
+                                <h5 id="eligibilityTitle"></h5>
+                                <p id="eligibilityMessage"></p>
+                                <div id="eligibleActions" style="display: none;" class="mt-3">
+                                    <a href="{{ url_for('vote', from_verification='true') }}" class="btn btn-success btn-lg">
+                                        <i class="fas fa-vote-yea"></i> Proceed to Vote
+                                    </a>
+                                </div>
+                                <div id="notEligibleActions" style="display: none;" class="mt-3">
+                                    <button onclick="resetAgeVerification()" class="btn btn-warning">
+                                        <i class="fas fa-redo"></i> Try Again
+                                    </button>
+                                    <a href="{{ url_for('voter_logout') }}" class="btn btn-outline-secondary">Logout</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-4 text-center">
+                    <a href="{{ url_for('voter_otp_verification_page') }}" class="btn btn-outline-secondary">
+                        <i class="fas fa-arrow-left"></i> Back to OTP Verification
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Hidden canvas for image capture -->
+<canvas id="canvas" width="480" height="360" style="display: none;"></canvas>
+
+<script>
+let video = document.getElementById('video');
+let canvas = document.getElementById('canvas');
+let captureBtn = document.getElementById('captureBtn');
+let startCameraBtn = document.getElementById('startCamera');
+let stopCameraBtn = document.getElementById('stopCamera');
+let calculateAvgBtn = document.getElementById('calculateAvg');
+let resetBtn = document.getElementById('resetBtn');
+let capturedContainer = document.getElementById('capturedContainer');
+let progressBar = document.getElementById('progressBar');
+let resultSection = document.getElementById('resultSection');
+let averageAgeDisplay = document.getElementById('averageAgeDisplay');
+let ageDetails = document.getElementById('ageDetails');
+
+let stream = null;
+let capturedImages = [];
+let detectedAges = [];
+const MAX_CAPTURES = 10;
+
+// Start camera
+startCameraBtn.addEventListener('click', async function() {
+    try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        video.srcObject = stream;
+        
+        startCameraBtn.disabled = true;
+        captureBtn.disabled = false;
+        stopCameraBtn.disabled = false;
+        
+        capturedContainer.innerHTML = '<p class="text-muted">Camera started. Capture 10 images for age detection.</p>';
+    } catch (err) {
+        alert('Error accessing camera: ' + err.message);
+    }
+});
+
+// Stop camera
+stopCameraBtn.addEventListener('click', function() {
+    if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        video.srcObject = null;
+        
+        startCameraBtn.disabled = false;
+        captureBtn.disabled = true;
+        stopCameraBtn.disabled = true;
+    }
+});
+
+// Capture image
+captureBtn.addEventListener('click', function() {
+    if (capturedImages.length >= MAX_CAPTURES) {
+        alert('Maximum 10 images captured. Click "Calculate Average Age" to see results.');
+        return;
+    }
+
+    // Draw current video frame to canvas
+    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+    
+    // Get image data
+    let imageData = canvas.toDataURL('image/jpeg');
+    
+    // Disable capture button during processing
+    captureBtn.disabled = true;
+    captureBtn.textContent = 'Processing...';
+    
+    // Send to server for age detection
+    fetch('/voter/capture_age_verification', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ image_data: imageData })
+    })
+    .then(response => response.json())
+    .then(data => {
+        captureBtn.disabled = false;
+        captureBtn.textContent = 'Capture Photo';
+        
+        if (data.success) {
+            // Store the results
+            capturedImages.push(imageData);
+            detectedAges.push(data.age);
+            
+            // Update display
+            updateCapturedDisplay();
+            updateProgress();
+            
+            // Enable calculate button if we have all images
+            if (capturedImages.length >= MAX_CAPTURES) {
+                calculateAvgBtn.disabled = false;
+                captureBtn.disabled = true;
+                alert('All 10 images captured! Click "Calculate Average Age" to see the result.');
+            }
+        } else {
+            alert('Failed to detect age: ' + data.message);
+        }
+    })
+    .catch(error => {
+        captureBtn.disabled = false;
+        captureBtn.textContent = 'Capture Photo';
+        alert('Error during age detection: ' + error.message);
+    });
+});
+
+// Update captured images display
+function updateCapturedDisplay() {
+    let html = '';
+    capturedImages.forEach((imageData, index) => {
+        html += `
+            <div class="mb-2 p-2 border rounded bg-white">
+                <img src="${imageData}" style="width: 80px; height: 60px; object-fit: cover; border-radius: 4px;" alt="Captured ${index + 1}">
+                <span class="ml-2"><strong>${index + 1}.</strong> Age: ${detectedAges[index]} years</span>
+            </div>
+        `;
+    });
+    capturedContainer.innerHTML = html;
+}
+
+// Update progress bar
+function updateProgress() {
+    let percentage = (capturedImages.length / MAX_CAPTURES) * 100;
+    progressBar.style.width = percentage + '%';
+    progressBar.textContent = `${capturedImages.length}/${MAX_CAPTURES}`;
+}
+
+// Calculate average age
+calculateAvgBtn.addEventListener('click', function() {
+    fetch('/voter/calculate_average_age', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ ages: detectedAges })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            averageAgeDisplay.textContent = data.average_age + ' years';
+            ageDetails.textContent = `Based on ${data.individual_ages.length} measurements: [${data.individual_ages.join(', ')}]`;
+            resultSection.style.display = 'block';
+            
+            // Scroll to result
+            resultSection.scrollIntoView({ behavior: 'smooth' });
+            
+            // Now check voter eligibility
+            checkEligibility(data.average_age);
+        } else {
+            alert('Failed to calculate average: ' + data.message);
+        }
+    })
+    .catch(error => {
+        alert('Error calculating average: ' + error.message);
+    });
+});
+
+// Check voter eligibility
+function checkEligibility(detectedAge) {
+    fetch('/voter/verify_voter_eligibility', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ detected_age: detectedAge })
+    })
+    .then(response => response.json())
+    .then(data => {
+        const eligibilityResult = document.getElementById('eligibilityResult');
+        const eligibilityAlert = document.getElementById('eligibilityAlert');
+        const eligibilityTitle = document.getElementById('eligibilityTitle');
+        const eligibilityMessage = document.getElementById('eligibilityMessage');
+        const eligibleActions = document.getElementById('eligibleActions');
+        const notEligibleActions = document.getElementById('notEligibleActions');
+        
+        eligibilityResult.style.display = 'block';
+        
+        if (data.success) {
+            if (data.is_eligible) {
+                eligibilityAlert.className = 'alert alert-success';
+                eligibilityTitle.innerHTML = '<i class="fas fa-check-circle"></i> ELIGIBLE FOR VOTING';
+                eligibilityMessage.innerHTML = `
+                    <strong>Voter:</strong> ${data.voter_name}<br>
+                    <strong>Detected Age:</strong> ${data.detected_age} years<br>
+                    <strong>Recorded Age (from DOB):</strong> ${data.expected_age} years<br>
+                    <strong>Age Difference:</strong> ${data.age_difference} years (within ±4 years tolerance)<br>
+                    <br>
+                    ${data.message}
+                `;
+                eligibleActions.style.display = 'block';
+                notEligibleActions.style.display = 'none';
+            } else {
+                eligibilityAlert.className = 'alert alert-danger';
+                eligibilityTitle.innerHTML = '<i class="fas fa-times-circle"></i> NOT ELIGIBLE FOR VOTING';
+                eligibilityMessage.innerHTML = `
+                    <strong>Voter:</strong> ${data.voter_name}<br>
+                    <strong>Detected Age:</strong> ${data.detected_age} years<br>
+                    <strong>Recorded Age (from DOB):</strong> ${data.expected_age} years<br>
+                    <strong>Age Difference:</strong> ${data.age_difference} years<br>
+                    <br>
+                    ${data.message}
+                `;
+                eligibleActions.style.display = 'none';
+                notEligibleActions.style.display = 'block';
+            }
+        } else {
+            eligibilityAlert.className = 'alert alert-warning';
+            eligibilityTitle.innerHTML = '<i class="fas fa-exclamation-triangle"></i> ELIGIBILITY CHECK FAILED';
+            eligibilityMessage.textContent = data.message;
+            eligibleActions.style.display = 'none';
+            notEligibleActions.style.display = 'block';
+        }
+    })
+    .catch(error => {
+        const eligibilityResult = document.getElementById('eligibilityResult');
+        const eligibilityAlert = document.getElementById('eligibilityAlert');
+        const eligibilityTitle = document.getElementById('eligibilityTitle');
+        const eligibilityMessage = document.getElementById('eligibilityMessage');
+        const eligibleActions = document.getElementById('eligibleActions');
+        const notEligibleActions = document.getElementById('notEligibleActions');
+        
+        eligibilityResult.style.display = 'block';
+        eligibilityAlert.className = 'alert alert-danger';
+        eligibilityTitle.innerHTML = '<i class="fas fa-exclamation-circle"></i> ERROR';
+        eligibilityMessage.textContent = 'Error checking eligibility: ' + error.message;
+        eligibleActions.style.display = 'none';
+        notEligibleActions.style.display = 'block';
+    });
+}
+
+// Reset everything
+resetBtn.addEventListener('click', function() {
+    capturedImages = [];
+    detectedAges = [];
+    capturedContainer.innerHTML = '<p class="text-muted">No images captured yet. Press "Start Camera" to begin.</p>';
+    progressBar.style.width = '0%';
+    progressBar.textContent = '0/10';
+    resultSection.style.display = 'none';
+    calculateAvgBtn.disabled = true;
+    captureBtn.disabled = false;
+    captureBtn.textContent = 'Capture Photo';
+});
+
+// Reset for try again
+function resetAgeVerification() {
+    capturedImages = [];
+    detectedAges = [];
+    capturedContainer.innerHTML = '<p class="text-muted">No images captured yet. Press "Start Camera" to begin.</p>';
+    progressBar.style.width = '0%';
+    progressBar.textContent = '0/10';
+    resultSection.style.display = 'none';
+    calculateAvgBtn.disabled = true;
+    captureBtn.disabled = false;
+    captureBtn.textContent = 'Capture Photo';
+    document.getElementById('eligibilityResult').style.display = 'none';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// Cleanup on page unload
+window.addEventListener('beforeunload', function() {
+    if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+    }
+});
+</script>
+{% endblock %}

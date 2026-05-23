@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+
+{% block title %}Vote - E-Voting System{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h3 class="mb-0 text-center">Cast Your Vote</h3>
+            </div>
+            <div class="card-body">
+                {% if session.get('has_voted') %}
+                    <div class="alert alert-success text-center">
+                        <h4><i class="fas fa-check-circle"></i> Thank You for Voting!</h4>
+                        <p>You have already cast your vote. Each voter can only vote once.</p>
+                        <a href="{{ url_for('index') }}" class="btn btn-primary">Back to Home</a>
+                    </div>
+                {% else %}
+                    <div class="alert alert-info mb-4">
+                        <h5><i class="fas fa-user"></i> Voting as: {{ voter_email }}</h5>
+                        <p class="mb-0">Please select one candidate below and click "Submit Vote" to confirm.</p>
+                    </div>
+                    
+                    <form action="{{ url_for('vote') }}" method="POST" id="voteForm">
+                        <div class="row">
+                            {% for candidate in candidates %}
+                            <div class="col-md-6 mb-3">
+                                <div class="card candidate-card" onclick="selectCandidate('{{ candidate.id }}')">
+                                    <div class="card-body">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="radio" name="candidate_id" 
+                                                   id="candidate_{{ candidate.id }}" value="{{ candidate.id }}">
+                                            <label class="form-check-label w-100" for="candidate_{{ candidate.id }}">
+                                                <div class="d-flex align-items-center">
+                                                    {% if candidate.image %}
+                                                        <img src="{{ url_for('static', filename='candidates/' + candidate.image) }}" 
+                                                             alt="{{ candidate.name }}" 
+                                                             class="rounded-circle me-3"
+                                                             style="width: 80px; height: 80px; object-fit: cover;">
+                                                    {% else %}
+                                                        <div class="bg-secondary text-white rounded-circle me-3 d-flex align-items-center justify-content-center"
+                                                             style="width: 80px; height: 80px;">
+                                                            <i class="fas fa-user fa-2x"></i>
+                                                        </div>
+                                                    {% endif %}
+                                                    <div>
+                                                        <h5 class="mb-1">{{ candidate.name }}</h5>
+                                                        <p class="mb-1"><strong>Party:</strong> {{ candidate.party_name }}</p>
+                                                        <p class="mb-0 text-muted"><strong>Symbol:</strong> {{ candidate.symbol }}</p>
+                                                    </div>
+                                                </div>
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        
+                        <div class="text-center mt-4">
+                            <button type="submit" class="btn btn-success btn-lg" id="submitBtn" disabled>
+                                <i class="fas fa-vote-yea"></i> Submit Vote
+                            </button>
+                            <a href="{{ url_for('index') }}" class="btn btn-secondary btn-lg ms-2">Cancel</a>
+                        </div>
+                    </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function selectCandidate(candidateId) {
+    // Remove selected class from all cards
+    document.querySelectorAll('.candidate-card').forEach(card => {
+        card.classList.remove('border-primary', 'bg-light');
+    });
+    
+    // Add selected class to clicked card
+    const selectedCard = document.querySelector(`#candidate_${candidateId}`).closest('.candidate-card');
+    selectedCard.classList.add('border-primary', 'bg-light');
+    
+    // Check the radio button
+    document.querySelectorAll('input[name="candidate_id"]').forEach(radio => {
+        radio.checked = false;
+    });
+    document.getElementById(`candidate_${candidateId}`).checked = true;
+    
+    // Enable submit button
+    document.getElementById('submitBtn').disabled = false;
+}
+
+// Add click event listeners to candidate cards
+document.querySelectorAll('.candidate-card').forEach(card => {
+    card.style.cursor = 'pointer';
+    card.addEventListener('click', function() {
+        const radio = this.querySelector('input[type="radio"]');
+        selectCandidate(radio.value);
+    });
+});
+
+// Form validation
+document.getElementById('voteForm').addEventListener('submit', function(e) {
+    const selected = document.querySelector('input[name="candidate_id"]:checked');
+    if (!selected) {
+        e.preventDefault();
+        alert('Please select a candidate to vote for.');
+    } else {
+        if (!confirm('Are you sure you want to vote for this candidate? This action cannot be undone.')) {
+            e.preventDefault();
+        }
+    }
+});
+</script>
+
+<style>
+.candidate-card {
+    transition: all 0.3s ease;
+    border: 2px solid #dee2e6;
+}
+
+.candidate-card:hover {
+    border-color: #0d6efd;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+.form-check-input {
+    width: 20px;
+    height: 20px;
+    margin-top: 2px;
+}
+
+.form-check-label {
+    cursor: pointer;
+}
+</style>
+{% endblock %}

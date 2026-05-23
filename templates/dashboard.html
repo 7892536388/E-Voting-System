@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - E-Voting System{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h3 class="mb-0"> Admin Dashboard</h3>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="card text-center bg-primary text-white">
+                            <div class="card-body">
+                                <h5 class="card-title">Total Voters</h5>
+                                <h2>{{ voters|length }}</h2>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card text-center bg-info text-white">
+                            <div class="card-body">
+                                <h5 class="card-title">Candidates</h5>
+                                <h2>{{ candidates|length }}</h2>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card text-center bg-success text-white">
+                            <div class="card-body">
+                                <h5 class="card-title">Total Votes Cast</h5>
+                                <h2>{{ total_votes }}</h2>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row mt-4">
+                    <div class="col-md-12">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5>Quick Actions</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-md-3 mb-2">
+                                        <a href="{{ url_for('register_voter') }}" class="btn btn-primary btn-lg w-100">
+                                             Register Voter
+                                        </a>
+                                    </div>
+                                    <div class="col-md-3 mb-2">
+                                        <a href="{{ url_for('register_candidate') }}" class="btn btn-secondary btn-lg w-100">
+                                             Register Candidate
+                                        </a>
+                                    </div>
+                                    <div class="col-md-3 mb-2">
+                                        <a href="{{ url_for('view_voters') }}" class="btn btn-info btn-lg w-100">
+                                             View Voters
+                                        </a>
+                                    </div>
+                                    <div class="col-md-3 mb-2">
+                                        <a href="{{ url_for('view_candidates') }}" class="btn btn-dark btn-lg w-100">
+                                             View Candidates
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row mt-4">
+                    <div class="col-md-12">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5>Recent Voters</h5>
+                            </div>
+                            <div class="card-body">
+                                {% if voters %}
+                                    <div class="table-responsive">
+                                        <table class="table table-striped">
+                                            <thead>
+                                                <tr>
+                                                    <th>Name</th>
+                                                    <th>Email</th>
+                                                    <th>Phone</th>
+                                                    <th>Age</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {% for voter in voters[:5] %}
+                                                <tr>
+                                                    <td>{{ voter.name }}</td>
+                                                    <td>{{ voter.email }}</td>
+                                                    <td>{{ voter.phone }}</td>
+                                                    <td>{{ voter.age }}</td>
+                                                </tr>
+                                                {% endfor %}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                {% else %}
+                                    <p class="text-muted">No voters registered yet.</p>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row mt-4">
+                    <div class="col-md-12">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5>Candidates</h5>
+                            </div>
+                            <div class="card-body">
+                                {% if candidates %}
+                                    <div class="table-responsive">
+                                        <table class="table table-striped">
+                                            <thead>
+                                                <tr>
+                                                    <th>Photo</th>
+                                                    <th>Name</th>
+                                                    <th>Party Name</th>
+                                                    <th>Symbol</th>
+                                                    <th>Votes</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {% for candidate in candidates %}
+                                                <tr>
+                                                    <td>
+                                                        {% if candidate.image %}
+                                                            <img src="{{ url_for('static', filename='candidates/' + candidate.image) }}" 
+                                                                 alt="{{ candidate.name }}" 
+                                                                 style="width: 50px; height: 50px; object-fit: cover; border-radius: 50%;">
+                                                        {% else %}
+                                                            <span class="badge bg-secondary">No Photo</span>
+                                                        {% endif %}
+                                                    </td>
+                                                    <td>{{ candidate.name }}</td>
+                                                    <td>{{ candidate.party_name }}</td>
+                                                    <td>{{ candidate.symbol }}</td>
+                                                    <td>
+                                                        {% set vote_count = namespace(value=0) %}
+                                                        {% for result in vote_results %}
+                                                            {% if result.candidate.id == candidate.id %}
+                                                                {% set vote_count.value = result.vote_count %}
+                                                            {% endif %}
+                                                        {% endfor %}
+                                                        <span class="badge bg-success fs-6">{{ vote_count.value }}</span>
+                                                    </td>
+                                                </tr>
+                                                {% endfor %}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    
+                                    <div class="mt-4">
+                                        <h5>Vote Statistics</h5>
+                                        <div class="row">
+                                            <div class="col-md-3">
+                                                <div class="card text-center bg-info text-white">
+                                                    <div class="card-body">
+                                                        <h5 class="card-title">Total Votes Cast</h5>
+                                                        <h3>{{ total_votes }}</h3>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-3">
+                                                <div class="card text-center bg-primary text-white">
+                                                    <div class="card-body">
+                                                        <h5 class="card-title">Total Voters</h5>
+                                                        <h3>{{ voters|length }}</h3>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-3">
+                                                <div class="card text-center bg-success text-white">
+                                                    <div class="card-body">
+                                                        <h5 class="card-title">Voter Turnout</h5>
+                                                        <h3>{{ turnout_percentage }}%</h3>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-3">
+                                                <div class="card text-center bg-warning text-white">
+                                                    <div class="card-body">
+                                                        <h5 class="card-title">Leading Candidate</h5>
+                                                        <h6>{{ leading_candidate }}</h6>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                {% else %}
+                                    <p class="text-muted">No candidates registered yet.</p>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

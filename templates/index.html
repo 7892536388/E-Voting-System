@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+
+{% block title %}E-Voting System - Home{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-10">
+        <div class="card mb-4">
+            <div class="card-body text-center py-5">
+                <h1 class="display-4 mb-4"> E-Voting System</h1>
+                <p class="lead mb-4">
+                    Secure and efficient voting system with face recognition technology.
+                    Register voters, capture facial data, and ensure authenticated voting.
+                </p>
+                
+                <div class="row mt-5">
+                    <div class="col-md-4 mb-3">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h5 class="card-title"> Admin Panel</h5>
+                                <p class="card-text">Manage voter registration and system settings</p>
+                                {% if session.admin_logged_in %}
+                                    <a href="{{ url_for('dashboard') }}" class="btn btn-primary">Dashboard</a>
+                                {% else %}
+                                    <a href="{{ url_for('admin_login') }}" class="btn btn-primary">Admin Login</a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-4 mb-3">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h5 class="card-title"> New Admin</h5>
+                                <p class="card-text">Register as a new system administrator</p>
+                                <a href="{{ url_for('admin_register') }}" class="btn btn-outline-primary">Register</a>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {% if not has_already_voted %}
+                    <div class="col-md-4 mb-3">
+                        <div class="card h-100 bg-success text-white">
+                            <div class="card-body">
+                                <h5 class="card-title">Vote Now</h5>
+                                <p class="card-text">Cast your vote for the candidates</p>
+                                <a href="{{ url_for('vote') }}" class="btn btn-light">Go to Voting</a>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        {% if has_already_voted %}
+        <div class="alert alert-success text-center">
+            <h4><i class="fas fa-check-circle"></i> You Have Already Voted!</h4>
+            <p>Thank you for participating in the election. Each voter can only vote once.</p>
+        </div>
+        {% endif %}
+
+        {% if candidates %}
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0 text-center">Election Candidates</h4>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    {% for candidate in candidates %}
+                    <div class="col-md-4 mb-3">
+                        <div class="card h-100">
+                            <div class="card-body text-center">
+                                {% if candidate.image %}
+                                    <img src="{{ url_for('static', filename='candidates/' + candidate.image) }}" 
+                                         alt="{{ candidate.name }}" 
+                                         class="rounded-circle mb-3"
+                                         style="width: 100px; height: 100px; object-fit: cover;">
+                                {% else %}
+                                    <div class="bg-secondary text-white rounded-circle mx-auto mb-3 d-flex align-items-center justify-content-center"
+                                         style="width: 100px; height: 100px;">
+                                        <i class="fas fa-user fa-3x"></i>
+                                    </div>
+                                {% endif %}
+                                <h5>{{ candidate.name }}</h5>
+                                <p class="text-muted">{{ candidate.party_name }}</p>
+                                <p><strong>Symbol:</strong> {{ candidate.symbol }}</p>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                
+                <div class="text-center mt-4">
+                    {% if session.get('voter_email') %}
+                        {% if has_already_voted %}
+                            <button class="btn btn-secondary" disabled>You Have Already Voted</button>
+                        {% else %}
+                            <a href="{{ url_for('vote') }}" class="btn btn-success btn-lg">
+                                <i class="fas fa-vote-yea"></i> Cast Your Vote
+                            </a>
+                        {% endif %}
+                        <a href="{{ url_for('voter_logout') }}" class="btn btn-outline-secondary ms-2">Logout</a>
+                    {% else %}
+                        <a href="{{ url_for('voter_login') }}" class="btn btn-success btn-lg">
+                            <i class="fas fa-sign-in-alt"></i> Login to Vote
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="card">
+            <div class="card-body text-center py-5">
+                <i class="fas fa-users fa-3x text-muted mb-3"></i>
+                <h4 class="text-muted">No Candidates Registered</h4>
+                <p>Candidates will appear here once they are registered by the admin.</p>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="mt-4">
+            <h3>System Features</h3>
+            <div class="row text-start mt-3">
+                <div class="col-md-4">
+                    <h5> Secure Authentication</h5>
+                    <p>Face recognition-based voter identification</p>
+                </div>
+                <div class="col-md-4">
+                    <h5> Voter Management</h5>
+                    <p>Complete voter database management</p>
+                </div>
+                <div class="col-md-4">
+                    <h5> One Vote Per Person</h5>
+                    <p>Prevents multiple voting with email tracking</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}View Candidates - E-Voting System{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h3 class="mb-0">Registered Candidates</h3>
+                <a href="{{ url_for('register_candidate') }}" class="btn btn-primary">
+                    <i class="fas fa-plus"></i> Add New Candidate
+                </a>
+            </div>
+            <div class="card-body">
+                {% if candidates %}
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Photo</th>
+                                    <th>Name</th>
+                                    <th>Party Name</th>
+                                    <th>Symbol</th>
+                                    <th>Registered On</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for candidate in candidates %}
+                                <tr>
+                                    <td>{{ candidate.id }}</td>
+                                    <td>
+                                        {% if candidate.image %}
+                                            <img src="{{ url_for('static', filename='candidates/' + candidate.image) }}" 
+                                                 alt="{{ candidate.name }}" 
+                                                 style="width: 60px; height: 60px; object-fit: cover; border-radius: 50%;">
+                                        {% else %}
+                                            <div class="bg-secondary text-white d-flex align-items-center justify-content-center" 
+                                                 style="width: 60px; height: 60px; border-radius: 50%;">
+                                                <i class="fas fa-user"></i>
+                                            </div>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ candidate.name }}</td>
+                                    <td>{{ candidate.party_name }}</td>
+                                    <td>{{ candidate.symbol }}</td>
+                                    <td>{{ candidate.created_at }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-5">
+                        <i class="fas fa-users fa-3x text-muted mb-3"></i>
+                        <h5 class="text-muted">No candidates registered yet</h5>
+                        <p class="text-muted">Click "Add New Candidate" to register the first candidate.</p>
+                        <a href="{{ url_for('register_candidate') }}" class="btn btn-primary">Register Candidate</a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
